@@ -1,0 +1,293 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Configuració del centre escolar i preferències de línies i cursos per usuari.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID de l'usuari propietari.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Nom del centre educatiu.",
+          "maxLength": 120
+        },
+        "defaultLinesMode": {
+          "type": "string",
+          "enum": ["1", "2", "3", "custom"],
+          "description": "Mode per defecte d'una, dues o tres línies."
+        },
+        "p5Lines": {
+          "type": "number",
+          "description": "Nombre de grups d'I5 (0, 1, 2 o 3)."
+        },
+        "r1Lines": {
+          "type": "number",
+          "description": "Nombre de grups de 1r (0, 1, 2 o 3)."
+        },
+        "r2Lines": {
+          "type": "number",
+          "description": "Nombre de grups de 2n (0, 1, 2 o 3)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "schoolName", "defaultLinesMode", "p5Lines", "r1Lines", "r2Lines", "createdAt", "updatedAt"]
+    },
+    "AssessmentSheet": {
+      "title": "AssessmentSheet",
+      "description": "Full de recollida de resultats PACBAL d'un grup-classe en un curs acadèmic i trimestre.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del docent o centre propietari.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "academicYear": {
+          "type": "string",
+          "description": "Curs acadèmic en format YYYY-YYYY.",
+          "maxLength": 9,
+          "minLength": 9,
+          "pattern": "^\\d{4}-\\d{4}$"
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "Nom de l'escola.",
+          "maxLength": 120
+        },
+        "course": {
+          "type": "string",
+          "enum": ["I5", "1r", "2n"],
+          "description": "Nivell educatiu."
+        },
+        "line": {
+          "type": "string",
+          "enum": ["A", "B", "C"],
+          "description": "Grup o línia del curs."
+        },
+        "trimester": {
+          "type": "string",
+          "enum": ["T1", "T3"],
+          "description": "Trimestre avaluat (1r o 3r)."
+        },
+        "assessmentDate": {
+          "type": "string",
+          "description": "Data d'aplicació YYYY-MM-DD.",
+          "maxLength": 10
+        },
+        "students": {
+          "type": "array",
+          "description": "Llista d'alumnes i puntuacions (màxim 40 alumnes per grup)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "academicYear", "schoolName", "course", "line", "trimester", "assessmentDate", "students", "createdAt", "updatedAt"]
+    },
+    "BaremConfig": {
+      "title": "BaremConfig",
+      "description": "Barems personalitzats per centre per a cada curs, trimestre i indicador.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietari.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "thresholds": {
+          "type": "object",
+          "description": "Mapa de llindars normatius i de risc."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "name", "thresholds", "createdAt", "updatedAt"]
+    },
+    "CenterWorkspace": {
+      "title": "CenterWorkspace",
+      "description": "Espai independent d'un centre educatiu convidat per la coordinació, accessible tant pel centre com per la coordinació.",
+      "type": "object",
+      "properties": {
+        "centreId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "coordinatorId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "coordinatorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "schoolEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "defaultLinesMode": {
+          "type": "string",
+          "enum": ["1", "2", "3", "custom"]
+        },
+        "p5Lines": {
+          "type": "number"
+        },
+        "r1Lines": {
+          "type": "number"
+        },
+        "r2Lines": {
+          "type": "number"
+        },
+        "inviteSentAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "centreId",
+        "coordinatorId",
+        "coordinatorEmail",
+        "schoolName",
+        "schoolEmail",
+        "defaultLinesMode",
+        "p5Lines",
+        "r1Lines",
+        "r2Lines",
+        "inviteSentAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CenterAssessmentSheet": {
+      "title": "CenterAssessmentSheet",
+      "description": "Full de recollida de resultats PACBAL vinculat a un centre convidat específic.",
+      "type": "object",
+      "properties": {
+        "centreId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 9,
+          "minLength": 9,
+          "pattern": "^\\d{4}-\\d{4}$"
+        },
+        "schoolName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "course": {
+          "type": "string",
+          "enum": ["I5", "1r", "2n"]
+        },
+        "line": {
+          "type": "string",
+          "enum": ["A", "B", "C"]
+        },
+        "trimester": {
+          "type": "string",
+          "enum": ["T1", "T3"]
+        },
+        "assessmentDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "students": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "centreId",
+        "updatedBy",
+        "academicYear",
+        "schoolName",
+        "course",
+        "line",
+        "trimester",
+        "assessmentDate",
+        "students",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Configuració privada de l'escola i cursos de l'usuari autenticat."
+    },
+    "/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/AssessmentSheet" },
+      "description": "Fulls de resultats PACBAL per curs acadèmic, nivell, línia i trimestre."
+    },
+    "/baremConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/BaremConfig" },
+      "description": "Configuracions de barems personalitzats per l'usuari."
+    },
+    "/centers/{centreId}": {
+      "schema": { "$ref": "#/entities/CenterWorkspace" },
+      "description": "Centres convidats amb el seu enllaç independent i accés de coordinació."
+    },
+    "/centers/{centreId}/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/CenterAssessmentSheet" },
+      "description": "Fulls PACBAL d'un centre específic accessibles pel centre i per la coordinació."
+    }
+  }
+}

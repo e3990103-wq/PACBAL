@@ -1,0 +1,320 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isCenterMember(centreId) {
+      return exists(/databases/$(database)/documents/centers/$(centreId)) && (
+        get(/databases/$(database)/documents/centers/$(centreId)).data.coordinatorId == request.auth.uid ||
+        (request.auth.token.email != null && get(/databases/$(database)/documents/centers/$(centreId)).data.schoolEmail == request.auth.token.email.lower())
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId', 'schoolName', 'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'schoolName', 'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.schoolName is string
+        && data.schoolName.size() >= 1
+        && data.schoolName.size() <= 120
+        && data.defaultLinesMode in ['1', '2', '3', 'custom']
+        && data.p5Lines in [0, 1, 2, 3]
+        && data.r1Lines in [0, 1, 2, 3]
+        && data.r2Lines in [0, 1, 2, 3]
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['id', 'number', 'name', 'scores'])
+        && entry.keys().hasOnly(['id', 'number', 'name', 'scores', 'notes'])
+        && entry.id is string
+        && entry.id.size() >= 1
+        && entry.id.size() <= 64
+        && entry.number is int
+        && entry.number >= 1
+        && entry.number <= 40
+        && entry.name is string
+        && entry.name.size() <= 80
+        && entry.scores is map
+        && entry.scores.size() <= 20
+        && (!('notes' in entry) || (entry.notes is string && entry.notes.size() <= 200));
+    }
+
+    function isValidAssessmentSheet(data) {
+      return data.keys().hasAll([
+          'ownerId', 'academicYear', 'schoolName', 'course', 'line', 'trimester', 'assessmentDate', 'students', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'academicYear', 'schoolName', 'course', 'line', 'trimester', 'assessmentDate', 'students', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.academicYear is string
+        && data.academicYear.size() == 9
+        && data.academicYear.matches('^\\d{4}-\\d{4}$')
+        && data.schoolName is string
+        && data.schoolName.size() <= 120
+        && data.course in ['I5', '1r', '2n', 'P5']
+        && data.line in ['A', 'B', 'C']
+        && data.trimester in ['T1', 'T3', 'T2']
+        && data.assessmentDate is string
+        && data.assessmentDate.size() <= 10
+        && data.students is list
+        && data.students.size() <= 40
+        && (data.students.size() == 0 || isValidStudentEntry(data.students[0]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBaremConfig(data) {
+      return data.keys().hasAll(['ownerId', 'name', 'thresholds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'thresholds', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() <= 128
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.thresholds is map
+        && data.thresholds.size() <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCenterWorkspace(data, centreId) {
+      return data.keys().hasAll([
+          'centreId', 'coordinatorId', 'coordinatorEmail', 'schoolName', 'schoolEmail',
+          'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'inviteSentAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'centreId', 'coordinatorId', 'coordinatorEmail', 'schoolName', 'schoolEmail',
+          'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'inviteSentAt', 'createdAt', 'updatedAt'
+        ])
+        && data.centreId is string
+        && data.centreId.size() >= 3
+        && data.centreId.size() <= 64
+        && data.centreId == centreId
+        && data.coordinatorId is string
+        && data.coordinatorId.size() >= 1
+        && data.coordinatorId.size() <= 128
+        && data.coordinatorEmail is string
+        && data.coordinatorEmail.size() <= 160
+        && data.schoolName is string
+        && data.schoolName.size() >= 1
+        && data.schoolName.size() <= 120
+        && data.schoolEmail is string
+        && data.schoolEmail.size() >= 3
+        && data.schoolEmail.size() <= 160
+        && data.defaultLinesMode in ['1', '2', '3', 'custom']
+        && data.p5Lines in [0, 1, 2, 3]
+        && data.r1Lines in [0, 1, 2, 3]
+        && data.r2Lines in [0, 1, 2, 3]
+        && data.inviteSentAt is string
+        && data.inviteSentAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCenterAssessmentSheet(data, centreId) {
+      return data.keys().hasAll([
+          'centreId', 'updatedBy', 'academicYear', 'schoolName', 'course', 'line', 'trimester',
+          'assessmentDate', 'students', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'centreId', 'updatedBy', 'academicYear', 'schoolName', 'course', 'line', 'trimester',
+          'assessmentDate', 'students', 'createdAt', 'updatedAt'
+        ])
+        && data.centreId is string
+        && data.centreId.size() >= 3
+        && data.centreId.size() <= 64
+        && data.centreId == centreId
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 128
+        && data.updatedBy == request.auth.uid
+        && data.academicYear is string
+        && data.academicYear.size() == 9
+        && data.academicYear.matches('^\\d{4}-\\d{4}$')
+        && data.schoolName is string
+        && data.schoolName.size() <= 120
+        && data.course in ['I5', '1r', '2n']
+        && data.line in ['A', 'B', 'C']
+        && data.trimester in ['T1', 'T3']
+        && data.assessmentDate is string
+        && data.assessmentDate.size() <= 10
+        && data.students is list
+        && data.students.size() <= 40
+        && (data.students.size() == 0 || isValidStudentEntry(data.students[0]))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserWorkspace(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserWorkspace(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'schoolName', 'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /assessments/{assessmentId} {
+      allow get: if isSignedIn() && isValidId(assessmentId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(assessmentId)
+        && isValidAssessmentSheet(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(assessmentId)
+        && existing().ownerId == request.auth.uid
+        && isValidAssessmentSheet(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['students', 'assessmentDate', 'schoolName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['academicYear', 'schoolName', 'course', 'line', 'trimester', 'assessmentDate', 'students', 'updatedAt'])
+        );
+      allow delete: if isVerifiedUser() && isValidId(assessmentId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /baremConfigs/{configId} {
+      allow get: if isSignedIn() && isValidId(configId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(configId)
+        && isValidBaremConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(configId)
+        && existing().ownerId == request.auth.uid
+        && isValidBaremConfig(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'thresholds', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(configId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /centers/{centreId} {
+      allow get: if isVerifiedUser()
+        && isValidId(centreId)
+        && (
+          existing().coordinatorId == request.auth.uid ||
+          (request.auth.token.email != null && existing().schoolEmail == request.auth.token.email.lower())
+        );
+      allow list: if isVerifiedUser()
+        && (
+          existing().coordinatorId == request.auth.uid ||
+          (request.auth.token.email != null && existing().schoolEmail == request.auth.token.email.lower())
+        );
+      allow create: if isVerifiedUser()
+        && isValidId(centreId)
+        && isValidCenterWorkspace(incoming(), centreId)
+        && incoming().coordinatorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(centreId)
+        && isValidCenterWorkspace(incoming(), centreId)
+        && incoming().coordinatorId == existing().coordinatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().coordinatorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'schoolName', 'schoolEmail', 'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'inviteSentAt', 'updatedAt'
+            ])
+          )
+          || (
+            request.auth.token.email != null
+            && existing().schoolEmail == request.auth.token.email.lower()
+            && incoming().schoolEmail == existing().schoolEmail
+            && incoming().inviteSentAt == existing().inviteSentAt
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'schoolName', 'defaultLinesMode', 'p5Lines', 'r1Lines', 'r2Lines', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(centreId) && existing().coordinatorId == request.auth.uid;
+
+      match /assessments/{assessmentId} {
+        allow get: if isVerifiedUser() && isValidId(centreId) && isValidId(assessmentId) && isCenterMember(centreId);
+        allow list: if isVerifiedUser() && isValidId(centreId) && isCenterMember(centreId);
+        allow create: if isVerifiedUser()
+          && isValidId(centreId)
+          && isValidId(assessmentId)
+          && isValidCenterAssessmentSheet(incoming(), centreId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isCenterMember(centreId);
+        allow update: if isVerifiedUser()
+          && isValidId(centreId)
+          && isValidId(assessmentId)
+          && isValidCenterAssessmentSheet(incoming(), centreId)
+          && incoming().centreId == existing().centreId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isCenterMember(centreId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['students', 'assessmentDate', 'schoolName', 'updatedBy', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['academicYear', 'schoolName', 'course', 'line', 'trimester', 'assessmentDate', 'students', 'updatedBy', 'updatedAt'])
+          );
+        allow delete: if isVerifiedUser() && isValidId(centreId) && isValidId(assessmentId) && isCenterMember(centreId);
+      }
+    }
+  }
+}

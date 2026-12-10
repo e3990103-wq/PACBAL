@@ -1,0 +1,6 @@
+{
+  "name": "PACBAL · Gestió i Gràfics Escolars",
+  "description": "Aplicació per a la recollida de resultats PACBAL, anàlisi per tipus de comprensió, comparativa interanual i exportació a PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
